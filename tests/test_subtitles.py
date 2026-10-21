@@ -93,3 +93,11 @@ def test_clean_collapses_extra_spaces():
 def test_prepare_drops_lines_that_become_empty():
     cues = prepare(parse_srt(SPANISH))
     assert len(cues) == 3
+
+def test_clean_removes_full_width_brackets():
+    assert clean_text("（笑）我不知道。") == "我不知道。"
+    assert clean_text("【音乐】") == ""
+
+
+def test_clean_handles_dash_after_spaces():
+    assert clean_text("  - ¿Vienes?") == "¿Vienes?"

@@ -50,7 +50,12 @@ def load_srt(path: str) -> list[Cue]:
 #Clean
 def clean_text(text: str) -> str:
     """Remove formatting and non-dialogue from one subtitle line"""
-
+    text = re.sub(r"<[^>]+>", "", text)              # <i>, </i>, <font color=...>
+    text = re.sub(r"\{[^}]*\}", "", text)            # {\an8} position codes
+    text = re.sub(r"[\[【][^\]】]*[\]】]", "", text)  # [música], 【音乐】
+    text = re.sub(r"[(（][^)）]*[)）]", "", text)     # (risas), （笑）
+    text = " ".join(text.split())                    # collapse extra spaces
+    text = re.sub(r"^[-–—]\s*", "", text)            # leading dialogue dash
     return text
 
 def prepare(cues: list[Cue]) -> list[Cue]:
