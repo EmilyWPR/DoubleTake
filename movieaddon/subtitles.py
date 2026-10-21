@@ -1,0 +1,131 @@
+import re
+from dataclasses import dataclass
+
+@dataclass
+class Cue:
+    start: float #seconds from start of the video
+    end: float
+    text: str
+
+# Matches "00:12:04,000 --> 00:12:06,500" (some files use "." instead of ",")
+TIME_RE = re.compile(
+    r"(\d+):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{3})"
+)
+
+@dataclass(frozen=True)
+class LanguageRules:
+    joiner: str = " "             # what goes between two merged lines
+    endings: str = ".?!…。？！؟।"  # punctuation that ends a sentence
+
+
+def to_seconds(h: str, m: str, s: str, ms: str) -> float:
+    return int(h) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000
+
+#Parse
+def parse_srt(text: str) -> list[Cue]:
+    """Turn contents of an .srt file into a list of Cues"""
+    text = text.replace("\r\n", "\n").strip() #Windows line endings
+    blocks = re.split(r"\n\s*\n", text) #blank lines separate blocks
+    cues = []
+    for block in blocks:
+        lines = block.split("\n")
+        for i, line in enumerate(lines):
+            match = TIME_RE.search(line)
+            if match:
+                parts = match.groups()
+                start = to_seconds(*parts[0:4])
+                end = to_seconds(*parts[4:8])
+                #Everything after timestamp line is subtitle text
+                body = " ".join(l.strip() for l in lines[i + 1:] if l.strip())
+                if body:
+                    cues.append(Cue(start, end, body))
+                break
+    return cues
+
+def load_srt(path: str) -> list[Cue]:
+    # "utf-8-sig" also handles files that start with an invisible BOM character
+    with open(path, encoding="utf-8-sig") as f:
+        return parse_srt(f.read())
+
+#Clean
+def clean_text(text: str) -> str:
+    """Remove formatting and non-dialogue from one subtitle line"""
+
+    return text
+
+def prepare(cues: list[Cue]) -> list[Cue]:
+    """Clean every cue and drop the ones that end up empty (like "[música]")."""
+    result = []
+    for cue in cues:
+        text = clean_text(cue.text)
+        if text:
+            result.append(Cue(cue.start, cue.end, text))
+    return result
+
+#Merge into sentences
+
+DEFAULT_RULES = LanguageRules()
+
+# Keyed by ISO 639-1 code (the same codes Whisper and most tools use).
+# Only languages that differ from the default need an entry.
+LANGUAGE_RULES = {
+    "zh": LanguageRules(joiner=""),
+    "ja": LanguageRules(joiner=""),
+    "th": LanguageRules(joiner=""),
+    "el": LanguageRules(endings=".!;…"),  # ";" is the Greek question mark
+}
+
+
+def rules_for(lang: str) -> LanguageRules:
+    """"zh-TW" and "zh" both use the "zh" rules."""
+    return LANGUAGE_RULES.get(lang.split("-")[0].lower(), DEFAULT_RULES)
+
+
+def ends_sentence(text: str, rules: LanguageRules) -> bool:
+    stripped = text.rstrip(" \"'»”」』")
+    return bool(stripped) and stripped[-1] in rules.endings
+
+def merge_into_sentences(cues: list[Cue], lang: str = "en",
+                         max_seconds: float = 10.0,
+                         max_gap: float = 1.5) -> list[Cue]:
+    rules = rules_for(lang)
+    sentences = []
+    current = None
+    for cue in cues:
+        if current is not None and cue.start - current.end > max_gap:
+            sentences.append(current)
+            current = None
+
+        if current is None:
+            current = Cue(cue.start, cue.end, cue.text)
+        else:
+            current = Cue(current.start, cue.end,
+                          current.text + rules.joiner + cue.text)
+
+        if ends_sentence(current.text, rules) or current.end - current.start >= max_seconds:
+            sentences.append(current)
+            current = None
+
+    if current is not None:
+        sentences.append(current)
+    return sentences
+
+#Match translations by timestamp
+def overlap(a: Cue, b: Cue) -> float:
+    """How many seconds two cues share on screen (0 if they don't touch)."""
+    return max(0.0, min(a.end, b.end) - max(a.start, b.start))
+
+def attach_translations(sentences: list[Cue], native: list[Cue]) -> list[str]:
+    """For each sentence, return the native-language text shown at the same time."""
+    buckets: list[list[str]] = [[] for _ in sentences]
+    for n in native:
+        # Give each native cue to the ONE sentence it overlaps most,
+        # so the same translation never shows up on two cards
+        best_index, best_overlap = None, 0.0
+        for i, s in enumerate(sentences):
+            o = overlap(s, n)
+            if o > best_overlap:
+                best_index, best_overlap = i, o
+        if best_index is not None:
+            buckets[best_index].append(n.text)
+    return [" ".join(b) for b in buckets]
