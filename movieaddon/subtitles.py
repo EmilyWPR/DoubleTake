@@ -134,3 +134,22 @@ def attach_translations(sentences: list[Cue], native: list[Cue]) -> list[str]:
         if best_index is not None:
             buckets[best_index].append(n.text)
     return [" ".join(b) for b in buckets]
+
+#splitting sentences into scenes
+def split_into_scenes(sentences: list[Cue], scene_gap: float = 4.0,
+                      max_lines: int = 15) -> list[list[Cue]]:
+    """Group sentences into scenes."""
+    scenes: list[list[Cue]] = []   # finished scenes
+    current: list[Cue] = []        # the pile we're building
+
+    for sentence in sentences:
+        if current:  # the first sentence has nothing before it to compare to
+            silence = sentence.start - current[-1].end
+            if silence > scene_gap or len(current) >= max_lines:
+                scenes.append(current)   # set the full pile aside
+                current = []             # start a fresh pile
+        current.append(sentence)
+
+    if current:  # don't forget the last pile!
+        scenes.append(current)
+    return scenes

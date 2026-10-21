@@ -1,16 +1,15 @@
 from aqt import mw
 from aqt.qt import QAction
-from aqt.utils import showInfo, qconnect
+from aqt.utils import qconnect
 
-
-def say_hello() -> None:
-    count = mw.col.card_count()
-    showInfo(f"Movie add-on is alive! This profile has {count} cards.")
 
 def setup_menu() -> None:
-    action = QAction("Movie add-on: Hello", mw)
-    qconnect(action.triggered, say_hello)
+    from .importer import start_import  # imported here so tests don't load UI code
+
+    action = QAction("Movie add-on: Import subtitles…", mw)
+    qconnect(action.triggered, start_import)
     mw.form.menuTools.addAction(action)
 
-if mw is not None: #only true when Anki is running
+
+if mw is not None:
     setup_menu()

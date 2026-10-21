@@ -1,5 +1,5 @@
 from movieaddon.subtitles import (
-    Cue, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations,
+    Cue, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations, split_into_scenes
 )
 
 SPANISH = """\ufeff1
@@ -101,3 +101,25 @@ def test_clean_removes_full_width_brackets():
 
 def test_clean_handles_dash_after_spaces():
     assert clean_text("  - ¿Vienes?") == "¿Vienes?"
+
+def make(start, end):
+    return Cue(start, end, "x.")
+
+
+def test_scenes_empty():
+    assert split_into_scenes([]) == []
+
+
+def test_scenes_close_sentences_stay_together():
+    scenes = split_into_scenes([make(0, 2), make(2.5, 4)])
+    assert len(scenes) == 1
+
+
+def test_scenes_long_silence_starts_new_scene():
+    scenes = split_into_scenes([make(0, 2), make(10, 12)])
+    assert [len(s) for s in scenes] == [1, 1]
+
+
+def test_scenes_respect_max_lines():
+    sentences = [make(i, i + 0.5) for i in range(20)]
+    assert [len(s) for s in split_into_scenes(sentences)] == [15, 5]
