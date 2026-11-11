@@ -124,8 +124,9 @@ class ImportDialog(QDialog):
             found = find_subtitles(media, self.current_lang())
             if found:
                 self.target_edit.setText(found)
-        if not self.native_edit.text():
-            found = find_subtitles(media, self.config.get("native_language", "en"))
+        native_lang = self.config.get("native_language", "en")
+        if not self.native_edit.text() and native_lang != self.current_lang():
+            found = find_subtitles(media, native_lang)
             if found:
                 self.native_edit.setText(found)
         if not self.deck_edit.text():
@@ -144,8 +145,21 @@ class ImportDialog(QDialog):
         if not self.deck_edit.text().strip():
             problems.append("Enter a deck name.")
 
+        target = self.target_edit.text().strip()
+        if native and native == target:
+            problems.append("The two subtitle fields point to the same file.")
+
         self.buttons.button(OK).setEnabled(not problems)
-        self.status.setText(problems[0] if problems else "Ready to import.")
+
+        deck_name = self.deck_edit.text().strip()
+        if problems:
+            message = problems[0]
+        elif mw.col.decks.by_name(deck_name):
+            message = ("This deck already exists. New cards will be added to it, "
+                       "so importing the same movie again creates duplicates.")
+        else:
+            message = "Ready to import."
+        self.status.setText(message)
 
     def accept(self) -> None:
         """Runs when Import is clicked: remember the language, then close."""
