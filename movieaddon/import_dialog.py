@@ -1,0 +1,163 @@
+import os
+from dataclasses import dataclass
+
+from aqt import mw
+from aqt.qt import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
+                    QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
+from aqt.utils import qconnect
+
+from .detect import deck_name_from_media, find_subtitles
+
+ADDON = __name__.split(".")[0]  # this add-on's folder name, needed for config
+LANGUAGES = [("Spanish", "es"), ("Chinese (Mandarin)", "zh"), ("Japanese", "ja"),
+             ("English", "en"), ("French", "fr"), ("German", "de"),
+             ("Korean", "ko"), ("Portuguese", "pt")]
+MEDIA_FILTER = "Media (*.mp4 *.mkv *.webm *.avi *.mov *.mp3 *.m4a *.wav *.ogg *.flac)"
+SUB_FILTER = "Subtitles (*.srt)"
+OK = QDialogButtonBox.StandardButton.Ok
+CANCEL = QDialogButtonBox.StandardButton.Cancel
+
+
+@dataclass
+class ImportSettings:
+    media_path: str
+    target_path: str
+    native_path: str
+    lang: str
+    deck_name: str
+
+
+class ImportDialog(QDialog):
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Import a movie")
+        self.setMinimumWidth(600)
+        self.config = mw.addonManager.getConfig(ADDON) or {}
+
+        # --- Widgets ---
+        self.media_edit = QLineEdit()
+        self.target_edit = QLineEdit()
+        self.native_edit = QLineEdit()
+        self.native_edit.setPlaceholderText("Optional")
+        self.deck_edit = QLineEdit()
+
+        self.lang_combo = QComboBox()
+        self.lang_combo.setEditable(True)  # lets users type any language code
+        for label, code in LANGUAGES:
+            self.lang_combo.addItem(f"{label} ({code})", code)
+        index = self.lang_combo.findData(self.config.get("last_language", "es"))
+        if index >= 0:
+            self.lang_combo.setCurrentIndex(index)
+
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+
+        self.buttons = QDialogButtonBox(OK | CANCEL)
+        self.buttons.button(OK).setText("Import")
+        qconnect(self.buttons.accepted, self.accept)
+        qconnect(self.buttons.rejected, self.reject)
+
+        # --- Layout: a form with labels on the left, fields on the right ---
+        form = QFormLayout()
+        form.addRow("Movie or audio file:", self.with_browse(self.media_edit, self.browse_media))
+        form.addRow("Language of the movie:", self.lang_combo)
+        form.addRow("Subtitles in that language:",
+                    self.with_browse(self.target_edit, lambda: self.browse_srt(self.target_edit)))
+        form.addRow("Subtitles in your language:",
+                    self.with_browse(self.native_edit, lambda: self.browse_srt(self.native_edit)))
+        form.addRow("Deck name:", self.deck_edit)
+
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(self.status)
+        layout.addWidget(self.buttons)
+
+        # --- Signals: re-check the form whenever anything changes ---
+        for edit in (self.media_edit, self.target_edit, self.native_edit, self.deck_edit):
+            qconnect(edit.textChanged, self.validate)
+        qconnect(self.lang_combo.currentTextChanged, self.on_language_changed)
+        self.validate()
+
+    # ---------- Helpers ----------
+
+    def with_browse(self, edit: QLineEdit, on_click) -> QWidget:
+        """A text box with a Browse… button to its right."""
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        button = QPushButton("Browse…")
+        qconnect(button.clicked, on_click)
+        h.addWidget(edit)
+        h.addWidget(button)
+        return row
+
+    def current_lang(self) -> str:
+        text = self.lang_combo.currentText()
+        # If the text still matches a list item, use its code; otherwise the user typed one
+        if text == self.lang_combo.itemText(self.lang_combo.currentIndex()):
+            return self.lang_combo.currentData()
+        return text.strip().lower()
+
+    # ---------- Slots ----------
+
+    def browse_media(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Choose the movie or audio file", "", MEDIA_FILTER)
+        if path:
+            self.media_edit.setText(path)
+            self.autofill()
+
+    def browse_srt(self, edit: QLineEdit) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Choose subtitles", "", SUB_FILTER)
+        if path:
+            edit.setText(path)
+
+    def on_language_changed(self) -> None:
+        self.autofill()
+        self.validate()
+
+    def autofill(self) -> None:
+        """Fill empty fields using files that sit next to the movie."""
+        media = self.media_edit.text().strip()
+        if not os.path.isfile(media):
+            return
+        if not self.target_edit.text():
+            found = find_subtitles(media, self.current_lang())
+            if found:
+                self.target_edit.setText(found)
+        if not self.native_edit.text():
+            found = find_subtitles(media, self.config.get("native_language", "en"))
+            if found:
+                self.native_edit.setText(found)
+        if not self.deck_edit.text():
+            self.deck_edit.setText(deck_name_from_media(media))
+
+    def validate(self) -> None:
+        """Only enable Import when the form makes sense, and say what's missing."""
+        problems = []
+        if not os.path.isfile(self.media_edit.text().strip()):
+            problems.append("Choose a movie or audio file.")
+        if not os.path.isfile(self.target_edit.text().strip()):
+            problems.append("Choose subtitles in the movie's language.")
+        native = self.native_edit.text().strip()
+        if native and not os.path.isfile(native):
+            problems.append("The translation subtitle file can't be found.")
+        if not self.deck_edit.text().strip():
+            problems.append("Enter a deck name.")
+
+        self.buttons.button(OK).setEnabled(not problems)
+        self.status.setText(problems[0] if problems else "Ready to import.")
+
+    def accept(self) -> None:
+        """Runs when Import is clicked: remember the language, then close."""
+        self.config["last_language"] = self.current_lang()
+        mw.addonManager.writeConfig(ADDON, self.config)
+        super().accept()
+
+    def settings(self) -> ImportSettings:
+        return ImportSettings(
+            media_path=self.media_edit.text().strip(),
+            target_path=self.target_edit.text().strip(),
+            native_path=self.native_edit.text().strip(),
+            lang=self.current_lang(),
+            deck_name=self.deck_edit.text().strip(),
+        )

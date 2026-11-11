@@ -4,9 +4,9 @@ import os
 from anki.collection import AddNoteRequest, Collection, OpChanges
 from aqt import mw
 from aqt.operations import CollectionOp
-from aqt.qt import QFileDialog
-from aqt.utils import getText, showWarning, tooltip
+from aqt.utils import showWarning, tooltip
 
+from .import_dialog import ImportDialog
 from .media import (FfmpegNotFound, audio_clip_args, clip_name, cut_audio, find_ffmpeg)
 from .notetype import ensure_note_type
 from .subtitles import (attach_translations, load_srt, merge_into_sentences,
@@ -64,31 +64,13 @@ def start_import() -> None:
         showWarning(str(e))
         return
 
-    media_path, _ = QFileDialog.getOpenFileName(
-        mw, "Choose the movie or audio file", "",
-        "Media (*.mp4 *.mkv *.webm *.avi *.mov *.mp3 *.m4a *.wav *.ogg *.flac)")
-    if not media_path:
+    dialog = ImportDialog(mw)
+    if not dialog.exec():   # exec() waits until the window closes; False means Cancel
         return
-    
-    """Runs on the main thread: asks the user for files and settings."""
-    target_path, _ = QFileDialog.getOpenFileName(
-        mw, "Subtitles in the language you're learning", "", "Subtitles (*.srt)")
-    if not target_path:
-        return
-
-    native_path, _ = QFileDialog.getOpenFileName(
-        mw, "Optional: subtitles in your language (Cancel to skip)", "", "Subtitles (*.srt)")
-
-    lang, ok = getText("Language code of the movie (es, zh, ja...):", parent=mw, default="es")
-    if not ok or not lang.strip():
-        return
-
-    deck_name, ok = getText("Deck name:", parent=mw, default="Movies::Test Movie")
-    if not ok or not deck_name.strip():
-        return
+    s = dialog.settings()
 
     CollectionOp(
         parent=mw,
-        op=lambda col: build_notes(col, media_path, target_path, native_path,
-                                   lang.strip(), deck_name.strip(), ffmpeg),
+        op=lambda col: build_notes(col, s.media_path, s.target_path, s.native_path,
+                                   s.lang, s.deck_name, ffmpeg),
     ).success(lambda _: tooltip("Import finished")).run_in_background()
