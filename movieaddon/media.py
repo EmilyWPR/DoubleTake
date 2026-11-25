@@ -48,3 +48,9 @@ def cut_audio(args: list[str]) -> None:
     # On Windows, stop a black console window from flashing for every clip
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     subprocess.run(args, check=True, capture_output=True, creationflags=flags)
+
+def clip_range_ms(start: float, end: float, pad: float = PAD) -> tuple[int, int]:
+    """Start and end of a padded clip, in milliseconds (what QMediaPlayer uses)."""
+    start_ms = max(0, round((start - pad) * 1000))
+    end_ms = round((end + pad) * 1000)
+    return start_ms, end_ms

@@ -74,7 +74,10 @@ def start_import() -> None:
     if not dialog.exec():   # exec() waits until the window closes; False means Cancel
         return
     s = dialog.settings()
-    config = mw.addonManager.getConfig(__name__.split(".")[0]) or {}
+    addon = __name__.split(".")[0]
+    config = mw.addonManager.getConfig(addon) or {}
+    config.setdefault("media_paths", {})[os.path.basename(s.media_path)] = s.media_path
+    mw.addonManager.writeConfig(addon, config)
     start_suspended = config.get("start_suspended", True)
 
     CollectionOp(
