@@ -1,3 +1,5 @@
 - **last_language**: the movie language selected the last time you imported.
 - **native_language**: language code of your translation subtitles, used to find
   files like `Movie.en.srt` automatically.
+- **start_suspended**: if true, imported lines don't become flashcards until you
+mark them "Didn't get it" or "Save to deck" in the Scene Player.

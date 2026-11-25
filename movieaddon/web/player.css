@@ -34,3 +34,22 @@ button { font: inherit; font-size: 14px; min-height: 40px; padding: 0 14px;
         flex-direction: column; gap: 2px; padding: 10px; margin-bottom: 6px; }
 .line.current { border: 2px solid var(--accent); }
 .line .t { font-size: 13px; color: var(--muted); }
+
+.header-right { display: flex; align-items: center; gap: 12px; }
+#progress { font-size: 13px; color: var(--muted); }
+
+.ratings { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+#missed { border-color: #c2410c; color: #c2410c; }
+#got { border-color: #1d4ed8; color: #1d4ed8; }
+.nightMode #missed { border-color: #fb923c; color: #fb923c; }
+.nightMode #got { border-color: #93b4ff; color: #93b4ff; }
+#save.on { background: var(--accent); border-color: var(--accent); color: #1b1f27; }
+
+kbd { font: inherit; font-size: 11px; opacity: 0.7; margin-left: 4px;
+      padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; }
+
+.chips { display: flex; gap: 4px; margin-top: 4px; }
+.chip { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; }
+.chip.got { background: #e3ebff; color: #1e3a8a; }
+.chip.missed { background: #ffe8da; color: #9a3412; }
+.chip.saved { background: #f7e3b5; color: #1b1f27; }

@@ -19,7 +19,7 @@ def update_progress(done: int, total: int) -> None:
                                    value=done, max=total))
 
 def build_notes(col: Collection, media_path: str, target_path: str, native_path: str,
-                lang: str, deck_name: str, ffmpeg: str) -> OpChanges:
+                lang: str, deck_name: str, ffmpeg: str, start_suspended: bool) -> OpChanges:
     """Runs in a background thread. Must not touch any UI."""
     sentences = merge_into_sentences(prepare(load_srt(target_path)), lang=lang)
 
@@ -54,7 +54,13 @@ def build_notes(col: Collection, media_path: str, target_path: str, native_path:
             if index % 10 == 0 or index == len(sentences):
                 update_progress(index, len(sentences))
 
-    return col.add_notes(requests)
+    changes = col.add_notes(requests)
+    if start_suspended:
+        # After add_notes, each note knows its new id, so we can find its cards
+        card_ids = [cid for r in requests if r.note.id
+                    for cid in col.card_ids_of_note(r.note.id)]
+        col.sched.suspend_cards(card_ids)
+    return changes
 
 
 def start_import() -> None:
@@ -68,9 +74,11 @@ def start_import() -> None:
     if not dialog.exec():   # exec() waits until the window closes; False means Cancel
         return
     s = dialog.settings()
+    config = mw.addonManager.getConfig(__name__.split(".")[0]) or {}
+    start_suspended = config.get("start_suspended", True)
 
     CollectionOp(
         parent=mw,
         op=lambda col: build_notes(col, s.media_path, s.target_path, s.native_path,
-                                   s.lang, s.deck_name, ffmpeg),
+                                   s.lang, s.deck_name, ffmpeg, start_suspended),
     ).success(lambda _: tooltip("Import finished")).run_in_background()
