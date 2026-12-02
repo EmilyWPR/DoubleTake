@@ -2,30 +2,89 @@ let lines = [];
 let current = 0;
 let showTranslation = true;
 let layout = "corner";
+let hasVideo = false;
+let videoOn = true;
+let sizes = { x: 65, y: 55 };  // left column width and video height, in percent
 
 // Called from Python with the scene's data
 function loadScene(data) {
   lines = data.lines;
-  current = 0;
+  hasVideo = data.hasVideo;
+  videoOn = data.showVideo;
   layout = data.layout || "corner";
+  sizes = data.sizes || sizes;
+  const start = lines.findIndex((l) => l.id === data.startId);
+  current = start >= 0 ? start : 0;
   document.getElementById("title").textContent = data.title;
-  document.getElementById("app").classList.toggle("no-video", !data.hasVideo);
+
+  applySizes();
   applyLayout();
   render();
+  setupGutters();
 
-  // Re-measure whenever the video box changes size or the window resizes
   new ResizeObserver(reportVideoRect).observe(document.getElementById("video-slot"));
   window.addEventListener("resize", reportVideoRect);
+
+  if (data.autoplay) select(current);  // opened from a card: play its line right away
 }
 
 function applyLayout() {
   const app = document.getElementById("app");
   app.classList.toggle("layout-corner", layout === "corner");
   app.classList.toggle("layout-stacked", layout === "stacked");
+  app.classList.toggle("no-video", !hasVideo);
+  app.classList.toggle("video-off", hasVideo && !videoOn);
   document.getElementById("layout").textContent =
     layout === "corner" ? "Wide video" : "Video in corner";
-  // Wait one frame so the browser has applied the new CSS before measuring
+  document.getElementById("video-toggle").textContent =
+    videoOn ? "Hide video" : "Show video";
   requestAnimationFrame(reportVideoRect);
+}
+
+function applySizes() {
+  const main = document.querySelector("main");
+  main.style.setProperty("--split-x", `${sizes.x}%`);
+  main.style.setProperty("--split-y", `${sizes.y}%`);
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function setupGutters() {
+  for (const [id, axis] of [["gutter-x", "x"], ["gutter-y", "y"]]) {
+    document.getElementById(id).addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      event.target.setPointerCapture(event.pointerId);  // keep receiving moves while dragging
+      const main = document.querySelector("main");
+      const box = main.getBoundingClientRect();
+      const style = getComputedStyle(main);
+      // Grid percentages are measured inside the padding, so leave the padding out
+      const left = box.left + parseFloat(style.paddingLeft);
+      const width = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const top = box.top + parseFloat(style.paddingTop);
+      const height = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+
+      const move = (e) => {
+        if (axis === "x") sizes.x = clamp(((e.clientX - left) / width) * 100, 30, 80);
+        else sizes.y = clamp(((e.clientY - top) / height) * 100, 20, 80);
+        applySizes();
+      };
+      const up = () => {
+        event.target.removeEventListener("pointermove", move);
+        event.target.removeEventListener("pointerup", up);
+        pycmd(`sizes:${sizes.x.toFixed(1)}:${sizes.y.toFixed(1)}`);  // remember them
+      };
+      event.target.addEventListener("pointermove", move);
+      event.target.addEventListener("pointerup", up);
+    });
+  }
+}
+
+// Called from Python when a review moves to a card in this scene
+function goToNote(id) {
+  const index = lines.findIndex((l) => l.id === id);
+  if (index >= 0) select(index);
 }
 
 function reportVideoRect() {
@@ -129,6 +188,11 @@ document.addEventListener("click", (event) => {
     layout = layout === "corner" ? "stacked" : "corner";
     applyLayout();
     pycmd(`layout:${layout}`);  // ask Python to remember the choice
+  };
+  if (id === "video-toggle") {
+    videoOn = !videoOn;
+    applyLayout();
+    pycmd(`showvideo:${videoOn ? 1 : 0}`);
   }
 });
 

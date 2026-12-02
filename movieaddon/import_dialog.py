@@ -7,6 +7,7 @@ from aqt.qt import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayo
 from aqt.utils import qconnect
 
 from .detect import deck_name_from_media, find_subtitles
+from .notetype import NOTETYPE_NAME
 
 ADDON = __name__.split(".")[0]  # this add-on's folder name, needed for config
 LANGUAGES = [("Spanish", "es"), ("Chinese (Mandarin)", "zh"), ("Japanese", "ja"),
@@ -152,8 +153,12 @@ class ImportDialog(QDialog):
         self.buttons.button(OK).setEnabled(not problems)
 
         deck_name = self.deck_edit.text().strip()
+        existing = None if problems else self.already_imported()
         if problems:
             message = problems[0]
+        elif existing:
+            message = (f'This movie is already in "{existing}". '
+                       "Importing it again creates duplicate cards.")
         elif mw.col.decks.by_name(deck_name):
             message = ("This deck already exists. New cards will be added to it, "
                        "so importing the same movie again creates duplicates.")
@@ -175,3 +180,14 @@ class ImportDialog(QDialog):
             lang=self.current_lang(),
             deck_name=self.deck_edit.text().strip(),
         )
+
+    def already_imported(self) -> str | None:
+        """Name of a deck that already has cards from this movie, or None."""
+        name = os.path.basename(self.media_edit.text().strip()).replace('"', '\\"')
+        if not name:
+            return None
+        nids = mw.col.find_notes(f'"note:{NOTETYPE_NAME}" "MediaFile:{name}"')
+        if not nids:
+            return None
+        card = mw.col.get_note(nids[0]).cards()[0]
+        return mw.col.decks.name(card.current_deck_id())

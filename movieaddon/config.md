@@ -5,3 +5,5 @@
 mark them "Didn't get it" or "Save to deck" in the Scene Player.
 - **player_layout**: "corner" (video top left, lines full height) or "stacked"
   (wide video on top). Changed with the button in the Scene Player.
+- **review_video_autoplay**: if true, each movie card plays its moment from the movie
+  when shown, instead of only the audio clip.

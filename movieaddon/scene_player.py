@@ -1,13 +1,12 @@
 import html
 import json
-import os
 import re
 
 from anki.consts import QUEUE_TYPE_SUSPENDED
 from aqt import mw
 from aqt.operations.note import update_note
 from aqt.operations.scheduling import suspend_cards, unsuspend_cards
-from aqt.qt import QDialog, QFileDialog, QVBoxLayout
+from aqt.qt import QDialog, QVBoxLayout
 from aqt.sound import av_player
 from aqt.utils import showInfo
 from aqt.webview import AnkiWebView
@@ -15,6 +14,7 @@ from aqt.webview import AnkiWebView
 from .notetype import NOTETYPE_NAME
 from .ratings import status_from_tags, tags_with_status
 from .video import ClipVideo
+from .movies import resolve_movie
 
 ADDON = mw.addonManager.addonFromModule(__name__)
 SOUND_RE = re.compile(r"\[sound:(.+?)\]")
@@ -31,11 +31,14 @@ BODY = """
     <div class="header-right">
       <span id="progress"></span>
       <button id="layout">Wide video</button>
+      <button id="video-toggle">Hide video</button>
       <button id="toggle">Hide translation</button>
     </div>
   </header>
   <main>
     <div id="video-slot"></div>
+    <div id="gutter-x" class="gutter"></div>
+    <div id="gutter-y" class="gutter"></div>
     <section id="now">
       <div id="line-number"></div>
       <div id="sentence"></div>
@@ -84,7 +87,7 @@ def load_lines(deck_name: str) -> list[dict]:
 
 
 class ScenePlayer(QDialog):
-    def __init__(self, deck_name: str, lines: list[dict], movie_path: str | None) -> None:
+    def __init__(self, deck_name: str, lines: list[dict], movie_path: str | None, start_note_id: int | None = None) -> None:
         super().__init__(mw)
         self.setWindowTitle(f"Scene Player – {deck_name}")
         self.resize(1200, 800)
@@ -114,6 +117,11 @@ class ScenePlayer(QDialog):
             "lines": lines,
             "hasVideo": movie_path is not None,
             "layout": config.get("player_layout", "corner"),
+            "startId": start_note_id,
+            "autoplay": start_note_id is not None,
+            "showVideo": config.get("show_video", True),
+            "sizes": {"x": config.get("split_x", 65),
+                      "y": config.get("split_y", 55)},
         }
         self.web.eval(f"loadScene({json.dumps(payload)});")
 
@@ -126,6 +134,13 @@ class ScenePlayer(QDialog):
             return
         if kind == "layout":      # "layout:corner"
             save_setting("player_layout", parts[1])
+            return
+        if kind == "sizes":       # "sizes:65.0:55.0"
+            save_setting("split_x", float(parts[1]))
+            save_setting("split_y", float(parts[2]))
+            return
+        if kind == "showvideo":   # "showvideo:1"
+            save_setting("show_video", parts[1] == "1")
             return
 
         index = int(parts[1])
@@ -174,41 +189,43 @@ class ScenePlayer(QDialog):
             self.video.stop()
         super().closeEvent(event)
 
+    def has_note(self, note_id: int) -> bool:
+        return any(line["id"] == note_id for line in self.lines)
+
+    def go_to_note(self, note_id: int) -> None:
+        self.web.eval(f"goToNote({note_id});")
+
 
 _player: ScenePlayer | None = None
+
+def is_open() -> bool:
+    return _player is not None and _player.isVisible()
+
+
+def close_player() -> None:
+    if is_open():
+        _player.close()
 
 def find_movie(deck_name: str) -> str | None:
     """Full path of the movie for this deck, or None to use audio clips only."""
     nids = mw.col.find_notes(f'"deck:{deck_name}" "note:{NOTETYPE_NAME}"')
     if not nids:
         return None
-    name = html.unescape(mw.col.get_note(nids[0])["MediaFile"])
-    if not name:
-        return None
+    return resolve_movie(html.unescape(mw.col.get_note(nids[0])["MediaFile"]))
 
-    config = mw.addonManager.getConfig(ADDON) or {}
-    paths = config.setdefault("media_paths", {})
-    path = paths.get(name)
-    if path and os.path.isfile(path):
-        return path
-
-    # Unknown or moved: ask once, then remember the answer
-    path, _ = QFileDialog.getOpenFileName(
-        mw, f"Where is {name}? (Cancel to use audio only)", "",
-        "Media (*.mp4 *.mkv *.webm *.avi *.mov)")
-    if not path:
-        return None
-    paths[name] = path
-    mw.addonManager.writeConfig(ADDON, config)
-    return path
-
-def open_scene_player() -> None:
+def open_scene_player(deck_name: str | None = None,
+                      start_note_id: int | None = None) -> None:
     global _player
-    deck = mw.col.decks.current()
-    lines = load_lines(deck["name"])
+    from .review import close_moment   # imported here to avoid a circular import
+    close_moment()                     # only one viewer at a time
+    if deck_name is None:
+        deck_name = mw.col.decks.current()["name"]
+    lines = load_lines(deck_name)
     if not lines:
         showInfo("This deck has no movie cards. Click a movie or scene deck first, "
                  "then open the Scene Player.")
         return
-    _player = ScenePlayer(deck["name"], lines, find_movie(deck["name"]))
+    if _player:
+        _player.close()   # only one Scene Player at a time
+    _player = ScenePlayer(deck_name, lines, find_movie(deck_name), start_note_id)
     _player.show()

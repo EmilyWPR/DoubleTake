@@ -14,26 +14,41 @@ h1 { font-size: 18px; margin: 0; }
 
 #app { display: flex; flex-direction: column; height: 100vh; }
 
-main { flex: 1; min-height: 0; display: grid; gap: 16px; padding: 0 20px 20px;
-       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+main { flex: 1; min-height: 0; display: grid; padding: 0 20px 20px;
+       grid-template-columns: minmax(0, var(--split-x, 65%)) 12px minmax(260px, 1fr); }
 
-/* Corner: video at the top left, lines use the full height on the right */
-.layout-corner main { grid-template-rows: auto minmax(0, 1fr);
-                      grid-template-areas: "video lines"
-                                           "now   lines"; }
-.layout-corner #video-slot { aspect-ratio: 16 / 9; max-height: 50vh; }
+/* Corner: video top left, lines use the full height on the right */
+.layout-corner main {
+  grid-template-rows: minmax(0, var(--split-y, 55%)) 12px minmax(0, 1fr);
+  grid-template-areas: "video gx lines"
+                       "gy    gx lines"
+                       "now   gx lines"; }
 
-/* Wide: video across the whole top, lines below on the right */
-.layout-stacked main { grid-template-rows: 50vh minmax(0, 1fr);
-                       grid-template-areas: "video video"
-                                            "now   lines"; }
+/* Wide: video across the whole top */
+.layout-stacked main {
+  grid-template-rows: minmax(0, var(--split-y, 55%)) 12px minmax(0, 1fr);
+  grid-template-areas: "video video video"
+                       "gy    gy    gy"
+                       "now   gx    lines"; }
 
-/* No movie: no video area at all */
-.no-video main { grid-template-rows: minmax(0, 1fr);
-                 grid-template-areas: "now lines"; }
-.no-video #video-slot, .no-video #layout { display: none; }
+/* No movie, or video hidden by the user */
+.no-video main, .video-off main {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "now gx lines"; }
+.no-video #video-slot, .no-video #gutter-y, .no-video #layout, .no-video #video-toggle,
+.video-off #video-slot, .video-off #gutter-y, .video-off #layout { display: none; }
 
 #video-slot { grid-area: video; background: #000; }
+
+/* Drag handles */
+#gutter-x { grid-area: gx; cursor: col-resize; }
+#gutter-y { grid-area: gy; cursor: row-resize; }
+.gutter { position: relative; touch-action: none; }
+.gutter::after { content: ""; position: absolute; inset: 0; margin: auto;
+                 border-radius: 2px; background: var(--line); }
+#gutter-x::after { width: 4px; height: 40px; }
+#gutter-y::after { width: 40px; height: 4px; }
+.gutter:hover::after { background: var(--accent); }
 
 #now { grid-area: now; overflow-y: auto; background: var(--panel);
        border-radius: 14px; padding: 24px; display: flex; flex-direction: column;
