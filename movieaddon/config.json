@@ -1,5 +1,6 @@
 {
     "last_language": "es",
     "native_language": "en",
-    "start_suspended": true
+    "start_suspended": true,
+    "player_layout": "corner"
 }

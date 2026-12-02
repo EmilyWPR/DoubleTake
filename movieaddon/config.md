@@ -3,3 +3,5 @@
   files like `Movie.en.srt` automatically.
 - **start_suspended**: if true, imported lines don't become flashcards until you
 mark them "Didn't get it" or "Save to deck" in the Scene Player.
+- **player_layout**: "corner" (video top left, lines full height) or "stacked"
+  (wide video on top). Changed with the button in the Scene Player.

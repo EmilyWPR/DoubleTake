@@ -1,35 +1,41 @@
 import html
 import json
-import re
 import os
+import re
 
+from anki.consts import QUEUE_TYPE_SUSPENDED
 from aqt import mw
-from aqt.qt import QDialog, QVBoxLayout
+from aqt.operations.note import update_note
+from aqt.operations.scheduling import suspend_cards, unsuspend_cards
+from aqt.qt import QDialog, QFileDialog, QVBoxLayout
 from aqt.sound import av_player
 from aqt.utils import showInfo
 from aqt.webview import AnkiWebView
-from anki.consts import QUEUE_TYPE_SUSPENDED
-from aqt.operations.note import update_note
-from aqt.operations.scheduling import suspend_cards, unsuspend_cards
-from aqt.qt import QFileDialog, QSplitter, Qt
-from .video import ClipVideo
 
-from .ratings import status_from_tags, tags_with_status
 from .notetype import NOTETYPE_NAME
+from .ratings import status_from_tags, tags_with_status
+from .video import ClipVideo
 
 ADDON = mw.addonManager.addonFromModule(__name__)
 SOUND_RE = re.compile(r"\[sound:(.+?)\]")
 
+def save_setting(key: str, value) -> None:
+    config = mw.addonManager.getConfig(ADDON) or {}
+    config[key] = value
+    mw.addonManager.writeConfig(ADDON, config)
+
 BODY = """
-<div id="app">
+<div id="app" class="layout-corner">
   <header>
     <h1 id="title"></h1>
     <div class="header-right">
       <span id="progress"></span>
+      <button id="layout">Wide video</button>
       <button id="toggle">Hide translation</button>
     </div>
   </header>
   <main>
+    <div id="video-slot"></div>
     <section id="now">
       <div id="line-number"></div>
       <div id="sentence"></div>
@@ -81,36 +87,48 @@ class ScenePlayer(QDialog):
     def __init__(self, deck_name: str, lines: list[dict], movie_path: str | None) -> None:
         super().__init__(mw)
         self.setWindowTitle(f"Scene Player – {deck_name}")
-        self.resize(1100, 850)
+        self.resize(1200, 800)
         self.lines = lines
 
         self.web = AnkiWebView(parent=self, title="movieaddon_scene_player")
         self.web.set_bridge_command(self.on_bridge_cmd, self)
 
-        # A splitter lets the user drag the border between video and lines
-        splitter = QSplitter(Qt.Orientation.Vertical, self)
+        # The video is a child of the web view, so it floats on top of the page
         self.video: ClipVideo | None = None
         if movie_path:
-            self.video = ClipVideo(self)
+            self.video = ClipVideo(self.web)
+            self.video.hide()          # shown once JavaScript reports where it goes
             self.video.load(movie_path)
-            splitter.addWidget(self.video)
-        splitter.addWidget(self.web)
-        splitter.setSizes([450, 400])
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(splitter)
+        layout.addWidget(self.web)
 
         base = f"/_addons/{ADDON}/web"
         self.web.stdHtml(BODY, css=[f"{base}/player.css"], js=[f"{base}/player.js"],
                          context=self)
-        # json.dumps turns the Python list into valid JavaScript
-        self.web.eval(f"loadScene({json.dumps({'title': deck_name, 'lines': lines})});")
+        
+        config = mw.addonManager.getConfig(ADDON) or {}
+        payload = {
+            "title": deck_name,
+            "lines": lines,
+            "hasVideo": movie_path is not None,
+            "layout": config.get("player_layout", "corner"),
+        }
+        self.web.eval(f"loadScene({json.dumps(payload)});")
 
     def on_bridge_cmd(self, cmd: str) -> None:
-        # Messages look like "play:3", "rate:3:got", or "save:3:1"
         parts = cmd.split(":")
-        kind, index = parts[0], int(parts[1])
+        kind = parts[0]
+
+        if kind == "video":       # "video:x:y:width:height"
+            self.place_video(*(int(p) for p in parts[1:5]))
+            return
+        if kind == "layout":      # "layout:corner"
+            save_setting("player_layout", parts[1])
+            return
+
+        index = int(parts[1])
         line = self.lines[index]
 
         if kind == "play":
@@ -122,6 +140,19 @@ class ScenePlayer(QDialog):
             self.set_status(line, parts[2])
         elif kind == "save":
             self.set_saved(line, parts[2] == "1")
+
+    def place_video(self, x: int, y: int, width: int, height: int) -> None:
+        if not self.video:
+            return
+        if width <= 0 or height <= 0:
+            self.video.hide()
+            return
+        # Anki lets users zoom web pages; CSS pixels must be scaled to match
+        zoom = self.web.zoomFactor()
+        self.video.setGeometry(round(x * zoom), round(y * zoom),
+                               round(width * zoom), round(height * zoom))
+        self.video.show()
+        self.video.raise_()   # make sure it's on top of the web page
 
     def set_status(self, line: dict, status: str) -> None:
         note = mw.col.get_note(line["id"])

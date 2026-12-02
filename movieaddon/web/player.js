@@ -1,13 +1,37 @@
 let lines = [];
 let current = 0;
 let showTranslation = true;
+let layout = "corner";
 
 // Called from Python with the scene's data
 function loadScene(data) {
   lines = data.lines;
   current = 0;
+  layout = data.layout || "corner";
   document.getElementById("title").textContent = data.title;
+  document.getElementById("app").classList.toggle("no-video", !data.hasVideo);
+  applyLayout();
   render();
+
+  // Re-measure whenever the video box changes size or the window resizes
+  new ResizeObserver(reportVideoRect).observe(document.getElementById("video-slot"));
+  window.addEventListener("resize", reportVideoRect);
+}
+
+function applyLayout() {
+  const app = document.getElementById("app");
+  app.classList.toggle("layout-corner", layout === "corner");
+  app.classList.toggle("layout-stacked", layout === "stacked");
+  document.getElementById("layout").textContent =
+    layout === "corner" ? "Wide video" : "Video in corner";
+  // Wait one frame so the browser has applied the new CSS before measuring
+  requestAnimationFrame(reportVideoRect);
+}
+
+function reportVideoRect() {
+  const r = document.getElementById("video-slot").getBoundingClientRect();
+  pycmd(`video:${Math.round(r.left)}:${Math.round(r.top)}:` +
+        `${Math.round(r.width)}:${Math.round(r.height)}`);
 }
 
 function render() {
@@ -101,6 +125,11 @@ document.addEventListener("click", (event) => {
   if (id === "got") rate("got");
   if (id === "save") toggleSave();
   if (id === "continue") select(current + 1);
+  if (id === "layout") {
+    layout = layout === "corner" ? "stacked" : "corner";
+    applyLayout();
+    pycmd(`layout:${layout}`);  // ask Python to remember the choice
+  }
 });
 
 // Keyboard shortcuts: arrows move between lines, space replays

@@ -8,15 +8,41 @@
 }
 body { margin: 0; background: var(--bg); color: var(--text);
        font-family: system-ui, sans-serif; }
-#app { display: flex; flex-direction: column; height: 100vh; }
 header { display: flex; justify-content: space-between; align-items: center;
          padding: 12px 20px; }
 h1 { font-size: 18px; margin: 0; }
-main { flex: 1; display: flex; gap: 16px; padding: 0 20px 20px; min-height: 0; }
 
-#now { flex: 2; background: var(--panel); border-radius: 14px; padding: 24px;
-       display: flex; flex-direction: column; justify-content: center;
-       align-items: center; gap: 12px; text-align: center; }
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+main { flex: 1; min-height: 0; display: grid; gap: 16px; padding: 0 20px 20px;
+       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+
+/* Corner: video at the top left, lines use the full height on the right */
+.layout-corner main { grid-template-rows: auto minmax(0, 1fr);
+                      grid-template-areas: "video lines"
+                                           "now   lines"; }
+.layout-corner #video-slot { aspect-ratio: 16 / 9; max-height: 50vh; }
+
+/* Wide: video across the whole top, lines below on the right */
+.layout-stacked main { grid-template-rows: 50vh minmax(0, 1fr);
+                       grid-template-areas: "video video"
+                                            "now   lines"; }
+
+/* No movie: no video area at all */
+.no-video main { grid-template-rows: minmax(0, 1fr);
+                 grid-template-areas: "now lines"; }
+.no-video #video-slot, .no-video #layout { display: none; }
+
+#video-slot { grid-area: video; background: #000; }
+
+#now { grid-area: now; overflow-y: auto; background: var(--panel);
+       border-radius: 14px; padding: 24px; display: flex; flex-direction: column;
+       justify-content: center; align-items: center; gap: 12px; text-align: center; }
+
+#lines { grid-area: lines; list-style: none; margin: 0; padding: 8px;
+         overflow-y: auto; overflow-x: hidden; background: var(--panel);
+         border-radius: 14px; }
+
 #line-number { font-size: 13px; color: var(--muted); }
 #sentence { font-size: 30px; font-weight: 600; line-height: 1.3; }
 #translation { font-size: 18px; color: var(--muted); }
@@ -28,13 +54,10 @@ button { font: inherit; font-size: 14px; min-height: 40px; padding: 0 14px;
 #replay { background: var(--accent); border-color: var(--accent);
           color: #1b1f27; font-weight: 600; }
 
-#lines { flex: 1; list-style: none; margin: 0; padding: 8px; overflow-y: auto;
-         background: var(--panel); border-radius: 14px; }
 .line { width: 100%; height: auto; text-align: left; display: flex;
         flex-direction: column; gap: 2px; padding: 10px; margin-bottom: 6px; }
 .line.current { border: 2px solid var(--accent); }
 .line .t { font-size: 13px; color: var(--muted); }
-#lines { overflow-x: hidden; }
 .line { box-sizing: border-box; }
 
 .header-right { display: flex; align-items: center; gap: 12px; }
