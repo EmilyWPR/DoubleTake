@@ -1,4 +1,4 @@
-from movieaddon.detect import deck_name_from_media, find_subtitles, scene_deck_name
+from doubletake.detect import deck_name_from_media, find_subtitles, scene_deck_name
 
 
 def test_finds_matching_subtitles(tmp_path):

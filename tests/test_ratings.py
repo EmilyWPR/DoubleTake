@@ -1,4 +1,4 @@
-from movieaddon.ratings import (TAG_MISSED, TAG_UNDERSTOOD,
+from doubletake.ratings import (TAG_MISSED, TAG_UNDERSTOOD,
                                 status_from_tags, tags_with_status)
 
 
@@ -7,7 +7,7 @@ def test_unrated_line_has_no_status():
 
 
 def test_status_is_read_from_tags_ignoring_case():
-    assert status_from_tags(["MovieAddon::Missed"]) == "missed"
+    assert status_from_tags(["DoubleTake::Missed"]) == "missed"
     assert status_from_tags([TAG_UNDERSTOOD]) == "got"
 
 

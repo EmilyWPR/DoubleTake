@@ -14,9 +14,9 @@ def setup() -> None:
     # Let Anki's web views load our CSS and JS files
     mw.addonManager.setWebExports(__name__, r"web/.*\.(css|js)")
 
-    for label, handler in [("Movie add-on: Import subtitles…", start_import),
-                           ("Movie add-on: Scene Player", lambda: open_scene_player()),
-                           ("Movie add-on: Create missing clips", create_missing_clips)]:
+    for label, handler in [("Double Take: Import movie…", start_import),
+                           ("Double Take: Scene Player", lambda: open_scene_player()),
+                           ("Double Take: Create missing clips", create_missing_clips)]:
         action = QAction(label, mw)
         qconnect(action.triggered, handler)
         mw.form.menuTools.addAction(action)

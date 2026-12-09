@@ -23,7 +23,7 @@ def clip_name(media_path: str, start: float, end: float) -> str:
     base = os.path.splitext(os.path.basename(media_path))[0]
     safe = "".join(c if c.isascii() and c.isalnum() else "_" for c in base)[:30]
     digest = hashlib.sha1(f"{base}|{start:.3f}|{end:.3f}".encode()).hexdigest()[:10]
-    return f"movieaddon_{safe}_{digest}.mp3"
+    return f"doubletake_{safe}_{digest}.mp3"
 
 
 def audio_clip_args(ffmpeg: str, source: str, start: float, end: float,

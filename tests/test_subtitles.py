@@ -1,4 +1,4 @@
-from movieaddon.subtitles import (
+from doubletake.subtitles import (
     Cue, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations, split_into_scenes
 )
 

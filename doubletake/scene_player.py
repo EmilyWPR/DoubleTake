@@ -94,12 +94,12 @@ def load_lines(deck_name: str) -> list[dict]:
 class ScenePlayer(QDialog):
     def __init__(self, deck_name: str, lines: list[dict], movie_path: str | None, start_note_id: int | None = None) -> None:
         super().__init__(mw)
-        self.setWindowTitle(f"Scene Player – {deck_name}")
+        self.setWindowTitle(f"Double Take – {deck_name}")
         self.resize(1200, 800)
         self.lines = lines
         self.movie_path = movie_path
 
-        self.web = AnkiWebView(parent=self, title="movieaddon_scene_player")
+        self.web = AnkiWebView(parent=self, title="doubletake_scene_player")
         self.web.set_bridge_command(self.on_bridge_cmd, self)
 
         # The video is a child of the web view, so it floats on top of the page

@@ -16,13 +16,13 @@ ADDON = mw.addonManager.addonFromModule(__name__)
 
 BUTTONS = """
 <style>
-  #movieaddon-buttons { margin-top: 20px; display: flex; gap: 8px; justify-content: center; }
-  #movieaddon-buttons button { font-size: 14px; padding: 6px 14px; border-radius: 8px;
+  #doubletake-buttons { margin-top: 20px; display: flex; gap: 8px; justify-content: center; }
+  #doubletake-buttons button { font-size: 14px; padding: 6px 14px; border-radius: 8px;
                                cursor: pointer; }
 </style>
-<div id="movieaddon-buttons">
-  <button onclick="pycmd('movieaddon:watch')">Watch the moment</button>
-  <button onclick="pycmd('movieaddon:scene')">Open in Scene Player</button>
+<div id="doubletake-buttons">
+  <button onclick="pycmd('doubletake:watch')">Watch the moment</button>
+  <button onclick="pycmd('doubletake:scene')">Open in Scene Player</button>
 </div>
 """
 
@@ -36,7 +36,7 @@ def is_movie_card(card: Card) -> bool:
 class MomentWindow(QDialog):
     def __init__(self) -> None:
         super().__init__(mw)
-        self.setWindowTitle("Movie moment")
+        self.setWindowTitle("Double Take – Moment")
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
         # Don't steal keyboard focus, or Anki's review shortcuts (like Space) would stop working
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
@@ -48,7 +48,7 @@ class MomentWindow(QDialog):
 
         self.movie_path: str | None = None
         self.resize(480, 270)
-        restoreGeom(self, "movieaddon_moment")  # reopen where the user last left it
+        restoreGeom(self, "doubletake_moment")  # reopen where the user last left it
 
     def play(self, path: str, start: float, end: float) -> None:
         if path != self.movie_path:   # only reload when the movie changes
@@ -58,7 +58,7 @@ class MomentWindow(QDialog):
         self.video.play_line(start, end)
 
     def closeEvent(self, event) -> None:
-        saveGeom(self, "movieaddon_moment")
+        saveGeom(self, "doubletake_moment")
         self.video.stop()
         super().closeEvent(event)
 
@@ -103,7 +103,7 @@ def add_buttons(text: str, card: Card, kind: str) -> str:
 
 def on_js_message(handled: tuple[bool, object], message: str, context: object):
     """Filter: handle pycmd() messages from the review screen."""
-    if not message.startswith("movieaddon:") or not isinstance(context, Reviewer):
+    if not message.startswith("doubletake:") or not isinstance(context, Reviewer):
         return handled   # not ours: pass it along unchanged
     if context.card is None:
         return (True, None)

@@ -1,5 +1,5 @@
-TAG_UNDERSTOOD = "movieaddon::understood"
-TAG_MISSED = "movieaddon::missed"
+TAG_UNDERSTOOD = "doubletake::understood"
+TAG_MISSED = "doubletake::missed"
 
 _STATUS_TO_TAG = {"got": TAG_UNDERSTOOD, "missed": TAG_MISSED}
 _OUR_TAGS = {tag.lower() for tag in _STATUS_TO_TAG.values()}

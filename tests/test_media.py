@@ -1,4 +1,4 @@
-from movieaddon.media import audio_clip_args, clip_name, clip_range_ms
+from doubletake.media import audio_clip_args, clip_name, clip_range_ms
 
 
 def test_clip_is_padded_on_both_sides():

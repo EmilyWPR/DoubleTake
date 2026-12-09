@@ -1,7 +1,7 @@
 from anki.collection import Collection
 from anki.models import NotetypeDict
 
-NOTETYPE_NAME = "Movie Sentence (movieaddon)"
+NOTETYPE_NAME = "Double Take Sentence"
 FIELDS = ["Sentence", "Translation", "Reading", "Audio",
           "Start", "End", "Scene", "MediaFile"]
 
