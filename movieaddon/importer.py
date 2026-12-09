@@ -11,6 +11,7 @@ from .media import (FfmpegNotFound, audio_clip_args, clip_name, cut_audio, find_
 from .notetype import ensure_note_type
 from .subtitles import (attach_translations, load_srt, merge_into_sentences,
                         prepare, split_into_scenes)
+from .detect import scene_deck_name
 
 def update_progress(done: int, total: int) -> None:
     # The background thread can't touch the UI, so it asks the main thread to
@@ -19,7 +20,7 @@ def update_progress(done: int, total: int) -> None:
                                    value=done, max=total))
 
 def build_notes(col: Collection, media_path: str, target_path: str, native_path: str,
-                lang: str, deck_name: str, ffmpeg: str, start_suspended: bool) -> OpChanges:
+                lang: str, deck_name: str, ffmpeg: str, start_suspended: bool, cut_clips: bool) -> OpChanges:
     """Runs in a background thread. Must not touch any UI."""
     sentences = merge_into_sentences(prepare(load_srt(target_path)), lang=lang)
 
@@ -29,26 +30,29 @@ def build_notes(col: Collection, media_path: str, target_path: str, native_path:
 
     model = ensure_note_type(col)
     media_dir = col.media.dir()  #Anki's media folder for this profile
+    scenes = split_into_scenes(sentences)
     requests = []
     index = 0  # position in `sentences`, so we can find each translation
-    for scene_number, scene in enumerate(split_into_scenes(sentences), start=1):
-        deck_id = col.decks.id(f"{deck_name}::Scene {scene_number:02d}")
+    for scene_number, scene in enumerate(scenes, start=1):
+        deck_id = col.decks.id(scene_deck_name(deck_name, scene_number, len(scenes)))
         for sentence in scene:
-            #cut the clip unless it already exists from an earlier import
-            name = clip_name(media_path, sentence.start, sentence.end)
-            output = os.path.join(media_dir, name)
-            if not os.path.exists(output):
-                cut_audio(audio_clip_args(ffmpeg, media_path,
-                                          sentence.start, sentence.end, output))
-
             note = col.new_note(model)
             note["Sentence"] = html.escape(sentence.text)
             note["Translation"] = html.escape(translations[index])
-            note["Audio"] = f"[sound:{name}]"
             note["Start"] = f"{sentence.start:.3f}"
             note["End"] = f"{sentence.end:.3f}"
             note["Scene"] = str(scene_number)
             note["MediaFile"] = html.escape(os.path.basename(media_path))
+
+            if cut_clips:
+                #cut the clip unless it already exists from an earlier import
+                name = clip_name(media_path, sentence.start, sentence.end)
+                output = os.path.join(media_dir, name)
+                if not os.path.exists(output):
+                    cut_audio(audio_clip_args(ffmpeg, media_path,
+                                            sentence.start, sentence.end, output))
+                note["Audio"] = f"[sound:{name}]"
+
             requests.append(AddNoteRequest(note=note, deck_id=deck_id))
             index += 1
             if index % 10 == 0 or index == len(sentences):
@@ -79,6 +83,9 @@ def start_import() -> None:
     config.setdefault("media_paths", {})[os.path.basename(s.media_path)] = s.media_path
     mw.addonManager.writeConfig(addon, config)
     start_suspended = config.get("start_suspended", True)
+
+    # Cut every clip now only if lines won't wait in a suspended library
+    cut_clips = not (start_suspended and config.get("clips_for_saved_only", True))
 
     CollectionOp(
         parent=mw,

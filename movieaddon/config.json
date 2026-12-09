@@ -6,5 +6,6 @@
     "review_video_autoplay": false,
     "show_video": true,
     "split_x": 65,
-    "split_y": 55
+    "split_y": 55,
+    "clips_for_saved_only": true
 }

@@ -23,3 +23,8 @@ def deck_name_from_media(media_path: str) -> str:
     base = os.path.splitext(os.path.basename(media_path))[0]
     title = re.sub(r"[._:]+", " ", base).strip()   # ":" would create extra sub-decks
     return f"Movies::{title}"
+
+def scene_deck_name(deck_name: str, number: int, total: int) -> str:
+    """"Movies::Sintel", 3, 120 -> "Movies::Sintel::Scene 003" (sorts correctly)."""
+    width = max(2, len(str(total)))
+    return f"{deck_name}::Scene {number:0{width}d}"

@@ -8,8 +8,13 @@ from aqt.operations.note import update_note
 from aqt.operations.scheduling import suspend_cards, unsuspend_cards
 from aqt.qt import QDialog, QVBoxLayout
 from aqt.sound import av_player
-from aqt.utils import showInfo
+from aqt.utils import showInfo, showWarning
 from aqt.webview import AnkiWebView
+from aqt.operations import QueryOp
+
+from .clips import cut_clip_for_note
+from .media import find_ffmpeg
+from .movies import is_audio_only, resolve_movie
 
 from .notetype import NOTETYPE_NAME
 from .ratings import status_from_tags, tags_with_status
@@ -92,6 +97,7 @@ class ScenePlayer(QDialog):
         self.setWindowTitle(f"Scene Player – {deck_name}")
         self.resize(1200, 800)
         self.lines = lines
+        self.movie_path = movie_path
 
         self.web = AnkiWebView(parent=self, title="movieaddon_scene_player")
         self.web.set_bridge_command(self.on_bridge_cmd, self)
@@ -115,7 +121,7 @@ class ScenePlayer(QDialog):
         payload = {
             "title": deck_name,
             "lines": lines,
-            "hasVideo": movie_path is not None,
+            "hasVideo": movie_path is not None and not is_audio_only(movie_path),
             "layout": config.get("player_layout", "corner"),
             "startId": start_note_id,
             "autoplay": start_note_id is not None,
@@ -182,6 +188,25 @@ class ScenePlayer(QDialog):
         line["saved"] = saved
         op = unsuspend_cards if saved else suspend_cards
         op(parent=self, card_ids=line["card_ids"]).run_in_background()
+        if saved and not line["audio"] and self.movie_path:
+            self.add_clip(line)   # it's a flashcard now, so it needs its clip
+
+    def add_clip(self, line: dict) -> None:
+        movie_path = self.movie_path
+
+        def cut(col):             # background thread: run ffmpeg
+            note = col.get_note(line["id"])
+            cut_clip_for_note(col, note, movie_path, find_ffmpeg())
+            return note
+
+        def done(note) -> None:   # main thread: save the note
+            match = SOUND_RE.search(note["Audio"])
+            line["audio"] = match.group(1) if match else ""
+            update_note(parent=self, note=note).run_in_background()
+
+        QueryOp(parent=self, op=cut, success=done).failure(
+            lambda e: showWarning(f"Couldn't create the audio clip:\n{e}")
+        ).run_in_background()
 
     def closeEvent(self, event) -> None:
         av_player.stop_and_clear_queue()  # don't keep playing after the window closes
