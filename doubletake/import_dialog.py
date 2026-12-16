@@ -12,7 +12,7 @@ from .notetype import NOTETYPE_NAME
 from .subtitles import load_srt, prepare
 
 ADDON = __name__.split(".")[0]  # this add-on's folder name, needed for config
-LANGUAGES = [("Spanish", "es"), ("Chinese (Mandarin)", "zh"), ("Japanese", "ja"),
+LANGUAGES = [("Spanish", "es"), ("Chinese, simplified", "zh"), ("Chinese, traditional", "zh-TW"), ("Japanese", "ja"),
              ("English", "en"), ("French", "fr"), ("German", "de"),
              ("Korean", "ko"), ("Portuguese", "pt")]
 MEDIA_FILTER = "Media (*.mp4 *.mkv *.webm *.avi *.mov *.mp3 *.m4a *.wav *.ogg *.flac)"
