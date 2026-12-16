@@ -47,6 +47,7 @@ class ImportDialog(QDialog):
         # Files the user chose with Browse are never in here.
         self.auto_target: str | None = None
         self.auto_native: str | None = None
+        self.auto_deck: str | None = None  # same idea for the deck name
 
         self.lang_combo = QComboBox()
         self.lang_combo.setEditable(True)  # lets users type any language code
@@ -110,6 +111,12 @@ class ImportDialog(QDialog):
     def browse_media(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Choose the movie or audio file", "", MEDIA_FILTER)
         if path:
+            # Drop what was filled in for the previous movie (unless the user
+            # changed it), so autofill() can fill in this movie's instead
+            self.clear_autofilled_subtitles()
+            if self.auto_deck and self.deck_edit.text() == self.auto_deck:
+                self.deck_edit.clear()
+                self.auto_deck = None
             self.media_edit.setText(path)
             self.autofill()
 
@@ -125,16 +132,22 @@ class ImportDialog(QDialog):
                 self.auto_native = None
 
     def on_language_changed(self) -> None:
-        # Clear subtitles that were filled in for the old language, unless
-        # the user has changed them, so autofill() can pick the new language's
+        # Drop subtitles filled in for the old language so autofill() can pick the new language's
+        self.clear_autofilled_subtitles()
+        self.autofill()
+        self.validate()
+
+    def clear_autofilled_subtitles(self) -> None:
+        """Empty subtitle fields that still hold what autofill() put there.
+
+        Fields the user changed by hand, or filled with Browse, are left alone.
+        """
         if self.auto_target and self.target_edit.text() == self.auto_target:
             self.target_edit.clear()
             self.auto_target = None
         if self.auto_native and self.native_edit.text() == self.auto_native:
             self.native_edit.clear()
             self.auto_native = None
-        self.autofill()
-        self.validate()
 
     def autofill(self) -> None:
         """Fill empty fields using files that sit next to the movie."""
@@ -153,7 +166,8 @@ class ImportDialog(QDialog):
                 self.native_edit.setText(found)
                 self.auto_native = found
         if not self.deck_edit.text():
-            self.deck_edit.setText(deck_name_from_media(media))
+            self.auto_deck = deck_name_from_media(media)
+            self.deck_edit.setText(self.auto_deck)
 
     def validate(self) -> None:
         """Only enable Import when the form makes sense, and say what's missing."""
