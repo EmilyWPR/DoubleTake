@@ -9,6 +9,7 @@ from aqt.utils import qconnect
 
 from .detect import deck_name_from_media, find_subtitles
 from .notetype import NOTETYPE_NAME
+from .subtitles import load_srt, prepare
 
 ADDON = __name__.split(".")[0]  # this add-on's folder name, needed for config
 LANGUAGES = [("Spanish", "es"), ("Chinese (Mandarin)", "zh"), ("Japanese", "ja"),
@@ -42,6 +43,10 @@ class ImportDialog(QDialog):
         self.native_edit = QLineEdit()
         self.native_edit.setPlaceholderText("Optional")
         self.deck_edit = QLineEdit()
+        # Subtitle paths autofill() put in, so a language change can swap them.
+        # Files the user chose with Browse are never in here.
+        self.auto_target: str | None = None
+        self.auto_native: str | None = None
 
         self.lang_combo = QComboBox()
         self.lang_combo.setEditable(True)  # lets users type any language code
@@ -112,8 +117,22 @@ class ImportDialog(QDialog):
         path, _ = QFileDialog.getOpenFileName(self, "Choose subtitles", "", SUB_FILTER)
         if path:
             edit.setText(path)
+            # The user chose this file, so a language change must not clear it
+            # (even if it's the same file autofill had picked)
+            if edit is self.target_edit:
+                self.auto_target = None
+            else:
+                self.auto_native = None
 
     def on_language_changed(self) -> None:
+        # Clear subtitles that were filled in for the old language, unless
+        # the user has changed them, so autofill() can pick the new language's
+        if self.auto_target and self.target_edit.text() == self.auto_target:
+            self.target_edit.clear()
+            self.auto_target = None
+        if self.auto_native and self.native_edit.text() == self.auto_native:
+            self.native_edit.clear()
+            self.auto_native = None
         self.autofill()
         self.validate()
 
@@ -126,11 +145,13 @@ class ImportDialog(QDialog):
             found = find_subtitles(media, self.current_lang())
             if found:
                 self.target_edit.setText(found)
+                self.auto_target = found
         native_lang = self.config.get("native_language", "en")
         if not self.native_edit.text() and native_lang != self.current_lang():
             found = find_subtitles(media, native_lang)
             if found:
                 self.native_edit.setText(found)
+                self.auto_native = found
         if not self.deck_edit.text():
             self.deck_edit.setText(deck_name_from_media(media))
 
@@ -168,7 +189,18 @@ class ImportDialog(QDialog):
         self.status.setText(message)
 
     def accept(self) -> None:
-        """Runs when Import is clicked: remember the language, then close."""
+        """Runs when Import is clicked: check the subtitles, remember the language, then close."""
+        # Only the target file must have dialogue; the translation file is optional
+        try:
+            cues = prepare(load_srt(self.target_edit.text().strip()))
+        except Exception as e:
+            self.status.setText(f"Couldn't read that subtitle file: {e}")
+            return
+        if not cues:
+            self.status.setText("No dialogue found in that subtitle file. "
+                                "Check that it's an .srt file with spoken lines.")
+            return
+
         self.config["last_language"] = self.current_lang()
         mw.addonManager.writeConfig(ADDON, self.config)
         super().accept()
