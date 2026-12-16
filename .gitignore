@@ -5,3 +5,17 @@ test_media/
 *.mp4
 *.mkv
 *.srt
+# Media (never commit movies, audio, or subtitles)
+*.mp3
+*.m4a
+*.wav
+*.ogg
+*.flac
+*.webm
+*.avi
+*.mov
+*.ass
+*.vtt
+# Build output
+dist/
+*.ankiaddon
