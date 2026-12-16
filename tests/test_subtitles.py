@@ -1,5 +1,5 @@
 from doubletake.subtitles import (
-    Cue, load_srt, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations,
+    Cue, decode_subtitles, load_srt, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations,
     merge_small_scenes, split_into_scenes
 )
 
@@ -150,3 +150,19 @@ def test_load_srt_falls_back_to_windows_encoding(tmp_path):
     path = tmp_path / "cp1252.srt"
     path.write_bytes("1\n00:00:01,000 --> 00:00:02,000\n¿Qué pasó?\n".encode("cp1252"))
     assert load_srt(str(path))[0].text == "¿Qué pasó?"
+
+
+def test_decode_prefers_utf8():
+    assert decode_subtitles("¿Dónde?".encode("utf-8"), "es") == "¿Dónde?"
+
+
+def test_decode_spanish_windows_file():
+    assert decode_subtitles("¿Dónde?".encode("cp1252"), "es") == "¿Dónde?"
+
+
+def test_decode_simplified_chinese_file():
+    assert decode_subtitles("我不知道".encode("gb18030"), "zh") == "我不知道"
+
+
+def test_decode_traditional_chinese_file():
+    assert decode_subtitles("我不知道".encode("big5"), "zh-TW") == "我不知道"

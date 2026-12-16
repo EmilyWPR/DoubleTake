@@ -21,13 +21,13 @@ def update_progress(done: int, total: int, cutting: bool) -> None:
                                    value=done, max=total))
 
 def build_notes(col: Collection, media_path: str, target_path: str, native_path: str,
-                lang: str, deck_name: str, ffmpeg: str, start_suspended: bool, cut_clips: bool) -> OpChanges:
+                lang: str, native_lang: str, deck_name: str, ffmpeg: str, start_suspended: bool, cut_clips: bool) -> OpChanges:
     """Runs in a background thread. Must not touch any UI."""
-    sentences = merge_into_sentences(prepare(load_srt(target_path)), lang=lang)
+    sentences = merge_into_sentences(prepare(load_srt(target_path, lang)), lang=lang)
 
     translations = [""] * len(sentences)
     if native_path:
-        translations = attach_translations(sentences, prepare(load_srt(native_path)))
+        translations = attach_translations(sentences, prepare(load_srt(native_path, native_lang)))
 
     model = ensure_note_type(col)
     media_dir = col.media.dir()  #Anki's media folder for this profile
@@ -84,6 +84,7 @@ def start_import() -> None:
     config.setdefault("media_paths", {})[os.path.basename(s.media_path)] = s.media_path
     mw.addonManager.writeConfig(addon, config)
     start_suspended = config.get("start_suspended", True)
+    native_lang = config.get("native_language", "en")
 
     # Cut every clip now only if lines won't wait in a suspended library
     cut_clips = not (start_suspended and config.get("clips_for_saved_only", True))
@@ -91,5 +92,5 @@ def start_import() -> None:
     CollectionOp(
         parent=mw,
         op=lambda col: build_notes(col, s.media_path, s.target_path, s.native_path,
-                                   s.lang, s.deck_name, ffmpeg, start_suspended, cut_clips),
+                                   s.lang, native_lang, s.deck_name, ffmpeg, start_suspended, cut_clips),
     ).success(lambda _: tooltip("Import finished")).run_in_background()

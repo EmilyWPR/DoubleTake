@@ -42,16 +42,38 @@ def parse_srt(text: str) -> list[Cue]:
                 break
     return cues
 
-def load_srt(path: str) -> list[Cue]:
-    with open(path, "rb") as f:
-        data = f.read()
+# Older encodings that subtitle files often use, by language code, tried in
+# order after UTF-8 fails. Anything not listed falls back to Windows-1252.
+LEGACY_ENCODINGS = {
+    "zh": ["gb18030", "big5"],     # simplified Chinese first
+    "zh-tw": ["big5", "gb18030"],  # traditional Chinese first
+    "zh-hk": ["big5", "gb18030"],
+    "ja": ["cp932"],               # Japanese (Shift JIS)
+    "ko": ["cp949"],               # Korean
+    "ru": ["cp1251"],              # Cyrillic
+    "uk": ["cp1251"],
+}
+
+
+def decode_subtitles(data: bytes, lang: str = "") -> str:
+    """Decode a subtitle file's bytes, guessing older encodings by language."""
     try:
-        # "utf-8-sig" also handles files that start with an invisible BOM character
-        text = data.decode("utf-8-sig")
+        return data.decode("utf-8-sig")  # also handles a leading BOM
     except UnicodeDecodeError:
-        # Older subtitle files are often in the Windows Western European encoding
-        text = data.decode("cp1252", errors="replace")
-    return parse_srt(text)
+        pass
+    lang = lang.lower()
+    candidates = LEGACY_ENCODINGS.get(lang, LEGACY_ENCODINGS.get(lang.split("-")[0], []))
+    for encoding in candidates:
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("cp1252", errors="replace")
+
+
+def load_srt(path: str, lang: str = "") -> list[Cue]:
+    with open(path, "rb") as f:
+        return parse_srt(decode_subtitles(f.read(), lang))
 
 #Clean
 def clean_text(text: str) -> str:

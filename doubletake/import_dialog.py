@@ -206,7 +206,7 @@ class ImportDialog(QDialog):
         """Runs when Import is clicked: check the subtitles, remember the language, then close."""
         # Only the target file must have dialogue; the translation file is optional
         try:
-            cues = prepare(load_srt(self.target_edit.text().strip()))
+            cues = prepare(load_srt(self.target_edit.text().strip(), self.current_lang()))
         except Exception as e:
             self.status.setText(f"Couldn't read that subtitle file: {e}")
             return
