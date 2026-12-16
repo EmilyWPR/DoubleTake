@@ -142,9 +142,22 @@ def attach_translations(sentences: list[Cue], native: list[Cue]) -> list[str]:
     return [" ".join(b) for b in buckets]
 
 #splitting sentences into scenes
+def merge_small_scenes(scenes: list[list[Cue]], min_lines: int = 4,
+                       max_lines: int = 15) -> list[list[Cue]]:
+    """Join scenes with fewer than min_lines onto the scene before them."""
+    merged: list[list[Cue]] = []
+    for scene in scenes:
+        too_small = len(scene) < min_lines or (merged and len(merged[-1]) < min_lines)
+        fits = merged and len(merged[-1]) + len(scene) <= max_lines
+        if too_small and fits:
+            merged[-1] = merged[-1] + scene
+        else:
+            merged.append(scene)
+    return merged
+
 def split_into_scenes(sentences: list[Cue], scene_gap: float = 4.0,
-                      max_lines: int = 15) -> list[list[Cue]]:
-    """Group sentences into scenes."""
+                      max_lines: int = 15, min_lines: int = 4) -> list[list[Cue]]:
+    """Group sentences into scenes, then merge tiny scenes into the one before."""
     scenes: list[list[Cue]] = []   # finished scenes
     current: list[Cue] = []        # the pile we're building
 
@@ -158,4 +171,4 @@ def split_into_scenes(sentences: list[Cue], scene_gap: float = 4.0,
 
     if current:  # don't forget the last pile!
         scenes.append(current)
-    return scenes
+    return merge_small_scenes(scenes, min_lines, max_lines)

@@ -1,5 +1,6 @@
 from doubletake.subtitles import (
-    Cue, load_srt, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations, split_into_scenes
+    Cue, load_srt, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations,
+    merge_small_scenes, split_into_scenes
 )
 
 SPANISH = """\ufeff1
@@ -116,13 +117,28 @@ def test_scenes_close_sentences_stay_together():
 
 
 def test_scenes_long_silence_starts_new_scene():
-    scenes = split_into_scenes([make(0, 2), make(10, 12)])
+    scenes = split_into_scenes([make(0, 2), make(10, 12)], min_lines=1)
     assert [len(s) for s in scenes] == [1, 1]
 
 
 def test_scenes_respect_max_lines():
     sentences = [make(i, i + 0.5) for i in range(20)]
     assert [len(s) for s in split_into_scenes(sentences)] == [15, 5]
+
+
+def test_tiny_scenes_merge_into_the_one_before():
+    scenes = [[make(0, 1)] * 5, [make(0, 1)], [make(0, 1)] * 5]
+    assert [len(s) for s in merge_small_scenes(scenes)] == [6, 5]
+
+
+def test_merging_never_exceeds_max_lines():
+    scenes = [[make(0, 1)] * 14, [make(0, 1)] * 2]
+    assert [len(s) for s in merge_small_scenes(scenes)] == [14, 2]
+
+
+def test_normal_scenes_are_left_alone():
+    scenes = [[make(0, 1)] * 5, [make(0, 1)] * 6]
+    assert [len(s) for s in merge_small_scenes(scenes)] == [5, 6]
 
 def test_load_srt_reads_utf8_with_bom(tmp_path):
     path = tmp_path / "utf8.srt"
