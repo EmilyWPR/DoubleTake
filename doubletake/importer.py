@@ -13,10 +13,11 @@ from .subtitles import (attach_translations, load_srt, merge_into_sentences,
                         prepare, split_into_scenes)
 from .detect import scene_deck_name
 
-def update_progress(done: int, total: int) -> None:
+def update_progress(done: int, total: int, cutting: bool) -> None:
     # The background thread can't touch the UI, so it asks the main thread to
+    label = "Cutting audio" if cutting else "Adding lines"
     mw.taskman.run_on_main(
-        lambda: mw.progress.update(label=f"Cutting audio {done}/{total}",
+        lambda: mw.progress.update(label=f"{label} {done}/{total}",
                                    value=done, max=total))
 
 def build_notes(col: Collection, media_path: str, target_path: str, native_path: str,
@@ -56,7 +57,7 @@ def build_notes(col: Collection, media_path: str, target_path: str, native_path:
             requests.append(AddNoteRequest(note=note, deck_id=deck_id))
             index += 1
             if index % 10 == 0 or index == len(sentences):
-                update_progress(index, len(sentences))
+                update_progress(index, len(sentences), cut_clips)
 
     changes = col.add_notes(requests)
     if start_suspended:
@@ -90,5 +91,5 @@ def start_import() -> None:
     CollectionOp(
         parent=mw,
         op=lambda col: build_notes(col, s.media_path, s.target_path, s.native_path,
-                                   s.lang, s.deck_name, ffmpeg, start_suspended),
+                                   s.lang, s.deck_name, ffmpeg, start_suspended, cut_clips),
     ).success(lambda _: tooltip("Import finished")).run_in_background()

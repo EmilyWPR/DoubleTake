@@ -9,7 +9,6 @@ def setup() -> None:
     from .importer import start_import  # imported here so tests don't load UI code
     from .scene_player import open_scene_player
     from .review import setup_review_hooks
-    setup_review_hooks()
 
     # Let Anki's web views load our CSS and JS files
     mw.addonManager.setWebExports(__name__, r"web/.*\.(css|js)")

@@ -1,5 +1,5 @@
 from doubletake.subtitles import (
-    Cue, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations, split_into_scenes
+    Cue, load_srt, parse_srt, clean_text, prepare, merge_into_sentences, attach_translations, split_into_scenes
 )
 
 SPANISH = """\ufeff1
@@ -123,3 +123,14 @@ def test_scenes_long_silence_starts_new_scene():
 def test_scenes_respect_max_lines():
     sentences = [make(i, i + 0.5) for i in range(20)]
     assert [len(s) for s in split_into_scenes(sentences)] == [15, 5]
+
+def test_load_srt_reads_utf8_with_bom(tmp_path):
+    path = tmp_path / "utf8.srt"
+    path.write_bytes(SPANISH.encode("utf-8"))  # SPANISH starts with a BOM
+    assert load_srt(str(path))[0].text == "¿Dónde dejaste las llaves del coche?"
+
+
+def test_load_srt_falls_back_to_windows_encoding(tmp_path):
+    path = tmp_path / "cp1252.srt"
+    path.write_bytes("1\n00:00:01,000 --> 00:00:02,000\n¿Qué pasó?\n".encode("cp1252"))
+    assert load_srt(str(path))[0].text == "¿Qué pasó?"

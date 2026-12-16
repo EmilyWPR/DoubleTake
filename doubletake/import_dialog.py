@@ -1,3 +1,4 @@
+import html
 import os
 from dataclasses import dataclass
 
@@ -183,10 +184,15 @@ class ImportDialog(QDialog):
 
     def already_imported(self) -> str | None:
         """Name of a deck that already has cards from this movie, or None."""
-        name = os.path.basename(self.media_edit.text().strip()).replace('"', '\\"')
+        name = os.path.basename(self.media_edit.text().strip())
         if not name:
             return None
-        nids = mw.col.find_notes(f'"note:{NOTETYPE_NAME}" "MediaFile:{name}"')
+        # MediaFile is stored HTML-escaped (& -> &amp;), so search for it that way.
+        # Then escape what Anki's search treats specially: _ and * are wildcards.
+        stored = html.escape(name)
+        for char in ("\\", "*", "_", '"'):
+            stored = stored.replace(char, "\\" + char)
+        nids = mw.col.find_notes(f'"note:{NOTETYPE_NAME}" "MediaFile:{stored}"')
         if not nids:
             return None
         card = mw.col.get_note(nids[0]).cards()[0]

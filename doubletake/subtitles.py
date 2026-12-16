@@ -43,9 +43,15 @@ def parse_srt(text: str) -> list[Cue]:
     return cues
 
 def load_srt(path: str) -> list[Cue]:
-    # "utf-8-sig" also handles files that start with an invisible BOM character
-    with open(path, encoding="utf-8-sig") as f:
-        return parse_srt(f.read())
+    with open(path, "rb") as f:
+        data = f.read()
+    try:
+        # "utf-8-sig" also handles files that start with an invisible BOM character
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Older subtitle files are often in the Windows Western European encoding
+        text = data.decode("cp1252", errors="replace")
+    return parse_srt(text)
 
 #Clean
 def clean_text(text: str) -> str:
